@@ -1,0 +1,52 @@
+# Endpoint fleet for the Home Lab SOC.
+# Run from this folder:  docker compose up -d --build
+# Endpoints join the manager's network and auto-register to wazuh.manager.
+# Set WAZUH_MANAGER to the manager service/host if different.
+
+services:
+  endpoint-1:
+    build: ./docker
+    image: home-lab-soc-endpoint:4.7.5
+    hostname: endpoint-1
+    container_name: endpoint-1
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - WAZUH_MANAGER=wazuh.manager
+    networks:
+      - wazuh
+    restart: unless-stopped
+
+  endpoint-2:
+    build: ./docker
+    image: home-lab-soc-endpoint:4.7.5
+    hostname: endpoint-2
+    container_name: endpoint-2
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - WAZUH_MANAGER=wazuh.manager
+    networks:
+      - wazuh
+    restart: unless-stopped
+
+  endpoint-3:
+    build: ./docker
+    image: home-lab-soc-endpoint:4.7.5
+    hostname: endpoint-3
+    container_name: endpoint-3
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - WAZUH_MANAGER=wazuh.manager
+    networks:
+      - wazuh
+    restart: unless-stopped
+
+networks:
+  wazuh:
+    external: true
+    name: homelabsoc_default

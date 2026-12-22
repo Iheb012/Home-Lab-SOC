@@ -1,0 +1,69 @@
+<!--
+  Custom Wazuh detection rules.
+  NEVER edit the stock rules shipped with Wazuh — add your own here.
+  After editing, restart the manager: /var/ossec/bin/wazuh-control restart
+  Validate a rule with: /var/ossec/bin/wazuh-logtest
+-->
+<group name="local,syslog,sshd,">
+
+  <!--
+    Rule 100001: SSH brute-force detection
+    Triggers when >= 6 failed SSH authentications from the same source IP
+    occur within a 120-second window.
+    In Wazuh 4.7.5 the "Failed password" line matches rule 5760
+    (child of 5700/5716), so we chain from 5760 (not the legacy 5710).
+  -->
+  <rule id="100001" level="10" frequency="6" timeframe="120">
+    <if_matched_sid>5760</if_matched_sid>
+    <same_source_ip />
+    <description>SSH brute-force attempt detected (multiple failed logins)</description>
+    <group>authentication_failed,authentication_failures,brute_force,pci_dss_11.4,</group>
+  </rule>
+
+  <!--
+    Rule 100002: Successful SSH login after a brute-force burst
+    Fires on a successful authentication (authentication_success group,
+    which also drives stock rule 40112 "failures followed by success")
+    from the same source that is attacking. Strong compromise indicator.
+    Render at high severity so it stands out from routine logins.
+  -->
+  <rule id="100002" level="12">
+    <if_group>authentication_success</if_group>
+    <description>Successful SSH login (correlate with brute-force rule 100001 from same source - possible compromise)</description>
+    <group>authentication_success,brute_force,pci_dss_10.2.4,</group>
+  </rule>
+
+  <!--
+    Rule 100003: Port scan detection
+    The endpoint ships tcpdump SYN-capture lines (see endpoints/docker/
+    entrypoint.sh) to /var/log/iptables.log. The custom "tcpdump-syn" decoder
+    (local_decoder.xml) extracts srcip/dstip/dstport. Rule 100005 flags each
+    inbound SYN; 100003 fires when >= 10 SYNs from the same source hit the
+    endpoint in 60s (nmap-style scan).
+  -->
+  <rule id="100005" level="3">
+    <match>Flags [S]</match>
+    <description>Inbound TCP SYN packet captured (port-scan sensor)</description>
+    <group>recon,scan,</group>
+  </rule>
+
+  <rule id="100003" level="9" frequency="10" timeframe="60">
+    <if_matched_sid>100005</if_matched_sid>
+    <same_source_ip />
+    <description>Possible port scan detected (many inbound SYN packets from one source in a short window)</description>
+    <group>recon,scan,pci_dss_11.4,</group>
+  </rule>
+
+  <!--
+    Rule 100004: Direct root login (optional coverage)
+    Flags any direct root SSH authentication — unusual in hardening.
+    Chains from the authentication_success group (rule 5715/40112).
+  -->
+  <rule id="100004" level="8">
+    <if_group>authentication_success</if_group>
+    <match>root</match>
+    <description>Direct root login via SSH</description>
+    <group>authentication_success,privileged,</group>
+  </rule>
+
+</group>

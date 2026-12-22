@@ -1,0 +1,19 @@
+<!--
+  Custom decoder for port-scan detection.
+  The endpoint ships tcpdump SYN-capture lines (see endpoints/docker/
+  entrypoint.sh) to /var/log/iptables.log. The syslog predecoder tags them
+  with program_name 'tcpdump'. The parent decoder keys on that; the child
+  decoder (pcre2) extracts srcip/dstip/dstport so rule 100003 can correlate
+  many distinct ports from one source (nmap-style scan).
+  Remainder after predecode:
+    2026-07-20 11:34:45.071699 IP 172.18.0.6.48984 > 172.18.0.4.1515: Flags [S], seq ...
+-->
+<decoder name="tcpdump-syn">
+  <program_name>tcpdump</program_name>
+</decoder>
+
+<decoder name="tcpdump-syn-fields">
+  <parent>tcpdump-syn</parent>
+  <regex type="pcre2">IP (\d+\.\d+\.\d+\.\d+)\.\d+ > (\d+\.\d+\.\d+\.\d+)\.(\d+): Flags \[S\]</regex>
+  <order>srcip,dstip,dstport</order>
+</decoder>
