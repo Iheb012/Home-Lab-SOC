@@ -1,0 +1,58 @@
+#!/var/ossec/framework/python/bin/python3
+import json
+import ssl
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+CONF = "/var/ossec/etc/telegram.conf"
+STATE = "/var/ossec/logs/telegram_state.json"
+DELAY = 600  # seconds
+
+
+def read_conf():
+    with open(CONF, encoding="utf-8-sig") as f:
+        return dict(line.strip().split("=", 1) for line in f if "=" in line)
+
+
+def load_state():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def main():
+    with open(sys.argv[1]) as f:
+        alert = json.load(f)
+
+    rule = alert["rule"]
+    agent = alert.get("agent", {}).get("name", "?")
+    ip = alert.get("data", {}).get("srcip", "?")
+
+    key = f"{rule['id']}|{ip}|{agent}"
+    now = time.time()
+    state = load_state()
+    if now - state.get(key, 0) < DELAY:
+        return
+
+    text = (f"Alerte Wazuh niveau {rule['level']}\n"
+            f"Règle {rule['id']} : {rule['description']}\n"
+            f"Machine : {agent}\n"
+            f"IP source : {ip}\n"
+            f"Heure : {alert.get('timestamp', '?')}")
+
+    conf = read_conf()
+    url = f"https://api.telegram.org/bot{conf['TOKEN']}/sendMessage"
+    body = urllib.parse.urlencode({"chat_id": conf["CHAT_ID"], "text": text}).encode()
+    urllib.request.urlopen(url, data=body, timeout=10, context=ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt"))
+
+    state[key] = now
+    with open(STATE, "w") as f:
+        json.dump(state, f)
+
+
+if __name__ == "__main__":
+    main()
